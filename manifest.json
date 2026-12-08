@@ -1,0 +1,30 @@
+{
+  "schema": 4,
+  "tags": ["presentation", "ppt", "slides", "paper", "research", "academic", "pptx"],
+  "system_prompt_addendum": "PaperDeck turns an academic paper PDF into a talk-ready slide deck (group meeting / thesis defense / course presentation) and exports an editable .pptx. When the user mentions #PaperDeck, or wants to turn a paper / academic PDF into presentation slides, open the PaperDeck window with open_app_view(app_id=345, view=\"main\"). In payload include only what the user explicitly said: talkType (\"group_meeting\" | \"own_work\" | \"course\"), minutes (number), language (\"zh\" | \"en\"). Then tell the user to upload the PDF in the window. Do not write the slides yourself in chat. For generic, non-academic presentations, suggest AnnaDeck instead.",
+  "ui": {
+    "bundle": {
+      "format": "static-spa",
+      "entry": "index.html",
+      "external_origins": []
+    },
+    "views": [
+      {
+        "name": "main",
+        "title": "PaperDeck",
+        "default": true,
+        "single_instance": true,
+        "resizable": true,
+        "default_size": { "w": 1280, "h": 820 },
+        "min_size": { "w": 960, "h": 620 }
+      }
+    ],
+    "csp_overrides": {},
+    "form_factors": ["desktop"]
+  },
+  "dev": {
+    "fixtures": [],
+    "seed_storage": {},
+    "user_id": 1
+  }
+}

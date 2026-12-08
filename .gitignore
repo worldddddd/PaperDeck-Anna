@@ -1,0 +1,10 @@
+node_modules/
+bundle/
+.env
+*.local
+.anna-app/
+tmp/
+public/pdf.worker.min.js
+public/sample-paper.txt
+tmp-*
+.anna/

@@ -1,0 +1,30 @@
+{
+  "name": "paperdeck",
+  "private": true,
+  "version": "0.1.9",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build && node scripts/postbuild.mjs",
+    "test": "vitest run",
+    "validate": "anna-app validate --strict",
+    "predev": "node scripts/prepare.mjs",
+    "prebuild": "node scripts/prepare.mjs"
+  },
+  "dependencies": {
+    "pdfjs-dist": "^4.10.38",
+    "pptxgenjs": "^4.0.1",
+    "preact": "^11.3.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@preact/preset-vite": "^2.10.6",
+    "@types/node": "^26.6.11",
+    "jszip": "^3.10.2",
+    "puppeteer-core": "^26.0.0",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.1",
+    "vite-node": "^6.0.0",
+    "vitest": "^5.1.2"
+  }
+}

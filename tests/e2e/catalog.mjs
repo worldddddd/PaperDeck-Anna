@@ -1,0 +1,11 @@
+import puppeteer from 'puppeteer-core';
+const b = await puppeteer.launch({ executablePath: 'C:/Program Files/Google/Chrome/Application/chrome.exe', headless: true });
+const p = await b.newPage();
+await p.goto('http://localhost:5180/', { waitUntil: 'networkidle0' });
+const f = await (async () => { for (let i = 0; i < 30; i++) { const x = p.frames().find((x) => x.url().includes('/anna-apps/')); if (x) return x; await new Promise((r) => setTimeout(r, 500)); } })();
+await f.waitForFunction(() => window.__paperdeck, { timeout: 30000 });
+const cat = await f.evaluate(async () => await window.__paperdeck.host().rt.llm.catalog({}));
+for (const m of cat.models) if (!m.serviceTypes?.some((t) => /stt|tts|image|video|music|embed/.test(t))) console.log(JSON.stringify({ n: m.modelName, d: m.displayName, st: m.serviceTypes, pref: m.isUserPreferred, def: m.isPlatformDefault, pricing: m.pricing, caps: m.capabilities && Object.keys(m.capabilities) }));
+console.log('serviceTypes:', [...new Set(cat.models.flatMap((m) => m.serviceTypes))]);
+console.log('quota:', JSON.stringify(cat.quota));
+await b.close();

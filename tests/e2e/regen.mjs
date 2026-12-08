@@ -1,0 +1,21 @@
+// Reopen the most recent deck and rewrite one slide. Usage: node tests/e2e/regen.mjs <slideIndex0> <out.png>
+import puppeteer from 'puppeteer-core';
+const [idx, png] = process.argv.slice(2);
+const b = await puppeteer.launch({ executablePath: 'C:/Program Files/Google/Chrome/Application/chrome.exe', headless: true });
+const p = await b.newPage();
+await p.setViewport({ width: 1700, height: 1100 });
+await p.goto('http://localhost:5180/', { waitUntil: 'networkidle0' });
+const f = await (async () => { for (let i = 0; i < 40; i++) { const x = p.frames().find((x) => x.url().includes('/anna-apps/')); if (x) return x; await new Promise((r) => setTimeout(r, 500)); } })();
+await f.waitForFunction(() => window.__paperdeck, { timeout: 30000 });
+await f.waitForSelector('.deck-open', { timeout: 20000 });
+await f.evaluate(() => document.querySelector('.deck-open').click());
+await f.waitForSelector('.editor', { timeout: 20000 });
+await f.evaluate((i) => document.querySelectorAll('.thumb')[i].click(), +idx);
+await new Promise((r) => setTimeout(r, 300));
+await f.evaluate(() => [...document.querySelectorAll('.panel button')].find((b) => b.textContent.includes('重写')).click());
+await new Promise((r) => setTimeout(r, 400));
+await f.waitForFunction(() => !document.querySelector('.panel .spinner'), { timeout: 120000 });
+const s = await f.evaluate((i) => window.__paperdeck.getState().deck.slides[i], +idx);
+console.log(JSON.stringify({ layout: s.layout, title: s.title, content: s.content, sources: s.sources, warnings: s.warnings }, null, 1));
+await (await f.$('.stage > .slide-frame')).screenshot({ path: png });
+await b.close();

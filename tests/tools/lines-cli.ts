@@ -1,0 +1,10 @@
+import { readFileSync } from 'node:fs';
+import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
+import { extractPages } from '../../src/pdf/extract';
+import { buildLines, bodyStyle } from '../../src/pdf/digest';
+const [file, pg, grep] = process.argv.slice(2);
+const doc = await pdfjs.getDocument({ data: new Uint8Array(readFileSync(file)), isEvalSupported: false, verbosity: 0 }).promise;
+const pages = await extractPages(doc as never);
+const all = pages.map(buildLines);
+console.log('body', bodyStyle(all.flat()));
+for (const l of all[+pg - 1]) if (!grep || new RegExp(grep).test(l.text)) console.log(l.col, Math.round(l.x0), Math.round(l.y), l.h, l.font, '|', l.text.slice(0, 100));

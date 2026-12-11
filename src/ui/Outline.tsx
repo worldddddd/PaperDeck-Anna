@@ -1,6 +1,7 @@
 import { useState } from 'preact/hooks';
 import { LAYOUT_NAMES } from '../layouts';
 import { BODY_LAYOUTS, type LayoutId } from '../schema/deck';
+import { aboutCost } from '../store/cost';
 import { estimate } from '../store/persist';
 import { Icon } from './icons';
 import { addSlide, deleteSlide, editOutline, generateAll, go, moveSlide, startOutline, useApp } from '../store/app';
@@ -28,7 +29,7 @@ export function Outline() {
         </div>
         <div class="row gap">
           <button class="btn ghost" disabled={s.outlineStreaming} onClick={() => startOutline()} title="用同样的设置重新生成大纲">
-            重新生成大纲 · 约 {estimate('outline').toFixed(1)} CU
+            重新生成大纲 · {aboutCost(estimate('outline'))}
           </button>
         </div>
       </div>
@@ -161,7 +162,7 @@ export function Outline() {
         <div class="grow" />
         <span class="muted small">每页只把它引用的章节发给模型</span>
         <button class="btn primary big" disabled={s.outlineStreaming || !deck.slides.length} onClick={() => generateAll()}>
-          生成 {body.length} 页 · 约 <span class="num">{est.toFixed(1)}</span> CU
+          生成 {body.length} 页 · <span class="num">{aboutCost(est)}</span>
         </button>
       </div>
     </div>

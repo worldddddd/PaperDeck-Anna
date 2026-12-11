@@ -2,13 +2,16 @@ import { useRef, useState } from 'preact/hooks';
 import { getHost } from '../host/anna';
 import { bodySlideCount } from '../pipeline/prompts';
 import { cleanAuthors } from '../pipeline/run';
+import { getConfig, maskKey } from '../host/key';
+import { aboutCost, COST_UNIT, costNum, costText } from '../store/cost';
 import { estimate } from '../store/persist';
-import { deleteDeckById, go, loadPaper, loadSample, openDeck, startOutline, toast, updateSettings, useApp } from '../store/app';
+import { deleteDeckById, go, loadPaper, loadSample, openDeck, openExample, openKeyDialog, startOutline, toast, updateSettings, useApp } from '../store/app';
 import type { TalkType } from '../schema/deck';
 import { DEFAULT_THEME } from '../layouts/model';
 import { fontSummary, FontPicker, ThemePicker } from './Appearance';
 import { Editor } from './Editor';
 import { Icon } from './icons';
+import { KeyDialog } from './KeyDialog';
 import { Outline } from './Outline';
 
 export function App() {
@@ -28,10 +31,16 @@ export function App() {
             演示模式
           </span>
         )}
-        {s.deck && (
-          <span class="cu" title="本份 deck 已消耗的额度（每次调用由平台返回的实际值累加）">
-            本份已用 <span class="num">{s.deck.usage.totalCu.toFixed(2)}</span> CU
+        {s.deck && (!__WEB__ || s.deck.usage.totalCu > 0) && (
+          <span class="cu" title={__WEB__ ? '本份 deck 花掉的 OpenRouter 费用（每次调用返回的实际值累加，不含其他平台）' : '本份 deck 已消耗的额度（每次调用由平台返回的实际值累加）'}>
+            本份已用 <span class="num">{costNum(s.deck.usage.totalCu, 2)}</span>
+            {COST_UNIT}
           </span>
+        )}
+        {__WEB__ && (
+          <button class="btn ghost small" onClick={() => openKeyDialog()}>
+            API：<ApiState />
+          </button>
         )}
       </header>
       <main>
@@ -40,6 +49,7 @@ export function App() {
         {s.screen === 'outline' && <Outline />}
         {s.screen === 'editor' && <Editor />}
       </main>
+      {__WEB__ && s.keyDialog && <KeyDialog />}
       <div class="toasts" role="status">
         {s.toasts.map((t) => (
           <div class={`toast ${t.kind}`}>{t.text}</div>
@@ -95,14 +105,30 @@ function Home() {
         </h1>
         <p class="lead">上传论文 PDF，按汇报时长生成大纲和逐页内容。图表直接截自论文，每页标出处页码，导出可编辑的 .pptx。</p>
         <ul class="facts">
-          <li>先出大纲，确认后再逐页生成；一份 8 分钟的 deck 实测约 5.5 CU</li>
+          {__WEB__ ? <li>用你自己的 API 和模型，费用取决于所选模型</li> : <li>先出大纲，确认后再逐页生成；一份 8 分钟的 deck 实测约 5.5 CU</li>}
           <li>幻灯片上的数字会与原文核对，对不上的标出来</li>
           <li>PDF 在浏览器里解析，只把每页引用的章节发给模型</li>
         </ul>
-        <button class="btn" onClick={() => loadSample()}>
-          用示例论文试试
-        </button>
-        <p class="muted small">LLaMA，arXiv 2302.13971，CC BY 4.0</p>
+        {__WEB__ ? (
+          <>
+            <div class="row gap wrap">
+              <button class="btn primary" disabled={s.openingExample} onClick={() => openExample()}>
+                {s.openingExample ? '正在打开' : '查看生成好的案例'}
+              </button>
+              <button class="btn" disabled={s.openingExample} onClick={() => loadSample()}>
+                用示例论文自己生成
+              </button>
+            </div>
+            <p class="muted small">案例不用 API Key，可以编辑和导出。示例论文：LLaMA，arXiv 2302.13971，CC BY 4.0</p>
+          </>
+        ) : (
+          <>
+            <button class="btn" onClick={() => loadSample()}>
+              用示例论文试试
+            </button>
+            <p class="muted small">LLaMA，arXiv 2302.13971，CC BY 4.0</p>
+          </>
+        )}
       </section>
       <section class="upload">
         <div
@@ -127,7 +153,17 @@ function Home() {
           <span class="muted small">文字版 PDF，40 MB 以内</span>
           <input ref={input} type="file" accept="application/pdf,.pdf" hidden onChange={(e) => take((e.target as HTMLInputElement).files?.[0])} />
         </div>
-        <p class="muted small">做商业路演或通用主题演讲，平台自带的 AnnaDeck 更合适。</p>
+        {__WEB__ ? (
+          <p class="muted small">
+            本站没有后端：论文段落和 Key 只从浏览器发给你设置的 API（默认 OpenRouter）。deck 存在本机浏览器里，清除网站数据会一起删掉。没有 Key 也可以{' '}
+            <a href="https://staging.anna.partners" target="_blank" rel="noopener noreferrer">
+              在 Anna 里使用
+            </a>
+            。
+          </p>
+        ) : (
+          <p class="muted small">做商业路演或通用主题演讲，平台自带的 AnnaDeck 更合适。</p>
+        )}
       </section>
       <section class="showcase">
         <div class="showcase-head">
@@ -145,7 +181,7 @@ function Home() {
                 <button class="deck-open" onClick={() => openDeck(d.id)}>
                   <span class="deck-title">{d.paperTitle}</span>
                   <span class="muted small num">
-                    {d.minutes} 分钟 · {d.ready}/{d.slides} 页 · {d.cu.toFixed(2)} CU · {new Date(d.updatedAt).toLocaleDateString()}
+                    {d.minutes} 分钟 · {d.ready}/{d.slides} 页 · {(!__WEB__ || d.cu > 0) && `${costText(d.cu, 2)} · `} {new Date(d.updatedAt).toLocaleDateString()}
                   </span>
                 </button>
                 <button
@@ -174,6 +210,13 @@ const TALKS: { id: TalkType; name: string; desc: string }[] = [
   { id: 'own_work', name: '自己的工作汇报', desc: '开题、进展或答辩：问题、贡献、方法、实验、下一步' },
   { id: 'course', name: '课程展示', desc: '5–10 分钟：问题、核心想法、一两个关键结果' },
 ];
+
+function ApiState() {
+  const c = getConfig();
+  if (!c) return <>未设置</>;
+  if (c.split) return <>大纲、正文分开</>;
+  return <span class="num">{c.body.key ? maskKey(c.body.key) : '已设置'}</span>;
+}
 
 function Setup() {
   const s = useApp();
@@ -306,9 +349,20 @@ function Setup() {
             约 <span class="num">{n + 2 + (st.withQa ? 1 : 0)}</span> 页：正文 <span class="num">{n}</span> 页，加封面、总结{st.withQa ? '、追问备用页' : ''}
           </div>
           <div class="muted small">
-            大纲约 <span class="num">{estOutline.toFixed(1)}</span> CU，全部生成约 <span class="num">{estAll.toFixed(1)}</span> CU
+            {Number.isNaN(estAll) ? (
+              aboutCost(estAll)
+            ) : (
+              <>
+                大纲<span class="num">{aboutCost(estOutline)}</span>，全部生成<span class="num">{aboutCost(estAll)}</span>
+              </>
+            )}
           </div>
         </div>
+        {s.outlineError && (
+          <div class="alert error" role="alert">
+            {s.outlineError}
+          </div>
+        )}
         <button class="btn primary big" disabled={!d || !!s.parsing} onClick={() => startOutline()}>
           生成大纲
         </button>

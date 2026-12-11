@@ -12,3 +12,13 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
+      - run: npm run build:web
+      - name: Web end-to-end test
+        run: node tests/e2e/web.mjs
+        env:
+          CHROME: /usr/bin/google-chrome
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: web-e2e
+          path: tmp/web/*.png

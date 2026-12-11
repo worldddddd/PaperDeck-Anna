@@ -1,6 +1,6 @@
 import { formatRefs } from '../checks/sources';
 import type { ContentOf, Deck, Figure, LayoutId, Slide } from '../schema/deck';
-import { fitSize } from './fit';
+import { fitSize, wrapLines } from './fit';
 import { fontFace, SLIDE_H, SLIDE_W, themeById, type El, type Para, type Rendered, type TextEl, type Theme } from './model';
 
 /**
@@ -465,14 +465,16 @@ const LAYOUTS: Record<LayoutId, R> = {
     const availH = BH - capH - 0.1;
     const n = rows.length + 1;
     const colW = BW / Math.max(1, columns.length);
+    // Usable width per cell: minus side padding, in Arial terms. The header and the highlighted row are bold.
+    const cells = [columns, ...rows].flatMap((r, i) =>
+      r.map((cell) => ({ text: String(cell), w: fitWidth(ctx, [{ text: String(cell) }], colW - 0.22, 'body'), bold: i === 0 || i - 1 === c?.highlightRow })),
+    );
     // Largest font where every cell fits on ≤2 lines and the table fits the height.
     let size = 10;
     let rowH = 0.4;
     for (let s = 20; s >= 10; s--) {
       const lineH = (s * 1.25) / 72;
-      const maxLines = Math.max(
-        ...[columns, ...rows].flat().map((cell) => Math.ceil(((String(cell).length * s * 0.6) / 72 + 0.15) / colW) || 1),
-      );
+      const maxLines = Math.max(1, ...cells.map((c) => wrapLines(c.text, (c.w * 72) / s / 1.04 / (c.bold ? 1.08 : 1))));
       const rh = Math.min(2, maxLines) * lineH + 0.18;
       if (rh * n <= availH && maxLines <= 2) {
         size = s;

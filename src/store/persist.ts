@@ -1,3 +1,4 @@
+import { getApi, partOf } from '../host/key';
 import { storageDelete, storageGet, storageSet } from '../host/anna';
 import type { Deck, PaperDigest } from '../schema/deck';
 
@@ -30,7 +31,7 @@ function summary(d: Deck): DeckSummary {
     paperTitle: d.meta.paperTitle,
     slides: d.slides.length,
     ready: d.slides.filter((s) => s.status === 'ready').length,
-    cu: Math.round(d.usage.totalCu * 100) / 100,
+    cu: __WEB__ ? d.usage.totalCu : Math.round(d.usage.totalCu * 100) / 100,
     updatedAt: d.updatedAt,
     minutes: d.meta.minutes,
   };
@@ -108,14 +109,32 @@ export async function loadStats() {
   stats = (await storageGet<CuStats>(STATS_KEY).catch(() => undefined)) ?? {};
   return stats;
 }
+/** Web build: averages are per model, so changing models does not skew the estimate. */
+const statId = (step: string) => {
+  const model = __WEB__ && getApi(partOf(step))?.model;
+  return model ? `${step}@${model}` : step;
+};
+/** Typical tokens per call (in, out; docs/credit-ledger.md), to price a model not used yet. */
+const TYPICAL: Record<string, [number, number]> = { outline: [3200, 1060], slide: [1650, 410], wrapup: [1230, 600] };
+function listPrice(step: string): number | undefined {
+  if (!__WEB__) return undefined;
+  const api = getApi(partOf(step));
+  const t = TYPICAL[step];
+  return !api?.url && api?.price && t ? t[0] * api.price[0] + t[1] * api.price[1] : NaN;
+}
+
 export function recordStat(step: string, cu: number) {
   if (!(cu > 0)) return;
-  const s = stats[step] ?? { n: 0, avg: 0 };
+  const id = statId(step);
+  const s = stats[id] ?? { n: 0, avg: 0 };
   const n = Math.min(s.n + 1, 30);
-  stats[step] = { n, avg: s.avg + (cu - s.avg) / n };
+  stats[id] = { n, avg: s.avg + (cu - s.avg) / n };
   storageSet(STATS_KEY, stats).catch(() => {});
 }
+/** NaN when the price is unknown. */
 export function estimate(step: string, count = 1): number {
-  const per = stats[step]?.n ? stats[step].avg : DEFAULT_CU[step] ?? 0.5;
+  const s = stats[statId(step)];
+  const list = listPrice(step);
+  const per = s?.n && !Number.isNaN(list) ? s.avg : list ?? DEFAULT_CU[step] ?? 0.5;
   return per * count;
 }

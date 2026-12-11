@@ -1,0 +1,792 @@
+{
+ "id": "example-llama",
+ "schemaVersion": 1,
+ "createdAt": "2026-12-11T09:37:32.088Z",
+ "updatedAt": "2026-12-11T09:37:58.995Z",
+ "meta": {
+  "title": "LLaMA: Open and Efficient Foundation Language Models",
+  "paperTitle": "LLaMA: Open and Efficient Foundation Language Models",
+  "authors": "Hugo Touvron, Thibaut Lavril, Gautier Izacard 等",
+  "talkType": "group_meeting",
+  "minutes": 15,
+  "language": "zh",
+  "withQa": true,
+  "theme": "journal"
+ },
+ "source": {
+  "fileName": "LLaMA (arXiv 2302.13971, CC BY 4.0).pdf",
+  "pageCount": 27
+ },
+ "figures": [],
+ "slides": [
+  {
+   "id": "9zefi25v",
+   "layout": "title",
+   "title": "LLaMA: Open and Efficient Foundation Language Models",
+   "content": {
+    "subtitle": "组会论文分享",
+    "authors": "Hugo Touvron, Thibaut Lavril, Gautier Izacard 等",
+    "venue": ""
+   },
+   "notes": "大家好，今天我分享的论文是《LLaMA: Open and Efficient Foundation Language Models》。",
+   "seconds": 20,
+   "sources": [
+    {
+     "page": 1
+    }
+   ],
+   "status": "ready"
+  },
+  {
+   "id": "3r6jyd41",
+   "layout": "bullets",
+   "title": "LLaMA：开源且高效的基础语言模型",
+   "content": {
+    "bullets": [
+     "现有先进模型多依赖不可获取的私有数据集",
+     "核心思路为仅用公开数据并增加训练 token 量",
+     "LLaMA-13B 在多数基准上超过 GPT-3 (175B)",
+     "65B 版本性能可比肩 PaLM-540B"
+    ]
+   },
+   "notes": "作者指出，虽然大多数前沿模型依赖未公开的私有数据，但 LLaMA 完全基于公开可获取的数据集训练。其核心策略是用比通常更多的 token 来训练较小的模型，换取部署时更低的推理成本。实验结果显示，参数量仅为 GPT-3 十分之一的 LLaMA-13B 在多数基准测试中超越了 GPT-3，而 65B 版本也能与 PaLM 等顶级大模型竞争。",
+   "seconds": 50,
+   "sources": [
+    {
+     "page": 1,
+     "section": "1",
+     "quote": "Unlike Chinchilla, PaLM, or GPT-3, we only use publicly available data"
+    },
+    {
+     "page": 11,
+     "section": "8",
+     "quote": "LLaMA-13B outperforms GPT-3 while being more than 10× smaller"
+    }
+   ],
+   "status": "ready",
+   "plan": {
+    "points": [
+     "问题：大多数先进模型依赖于不可获取的私有数据集",
+     "核心思路：仅使用公开数据集，通过增加训练 token 量来优化小参数模型",
+     "结果：LLaMA-13B 在多数基准上超过 GPT-3 (175B)，65B 版本可比肩 PaLM"
+    ],
+    "sectionIds": [
+     "s1",
+     "s8"
+    ]
+   }
+  },
+  {
+   "id": "w5dw5wb9",
+   "layout": "two_column",
+   "title": "考虑推理成本，小模型多训练更划算",
+   "content": {
+    "left": {
+     "heading": "传统优化目标",
+     "bullets": [
+      "Chinchilla 侧重训练算力预算最优",
+      "忽略服务阶段的推理成本约束"
+     ]
+    },
+    "right": {
+     "heading": "LLaMA 设计思路",
+     "bullets": [
+      "在有限推理预算下追求最佳性能",
+      "7B 模型训练超过 1T tokens 仍提升"
+     ]
+    }
+   },
+   "notes": "以往研究如 Chinchilla 主要关注如何在固定训练算力下达到最优性能。但作者指出，大规模部署时推理成本才是关键：同样的性能，宁可训练时多花一些，也要选推理更快的小模型。按 Hoffmann 等人的建议，10B 左右的模型训练 200B tokens 就够了；而作者发现，7B 模型训练超过 1T tokens 后性能仍在提升。所以 LLaMA 的做法是：在给定的推理预算下，用更多数据把模型训练到尽可能好。",
+   "seconds": 65,
+   "sources": [
+    {
+     "page": 1,
+     "section": "1",
+     "quote": "this objective disregards the inference budget"
+    },
+    {
+     "page": 1,
+     "section": "1",
+     "quote": "performance of a 7B model continues to improve even after 1T tokens"
+    }
+   ],
+   "status": "ready",
+   "plan": {
+    "points": [
+     "之前的研究（如 Chinchilla）侧重于训练成本最优，而非推理成本最优",
+     "LLaMA 目标是在有限的推理预算下，通过在更多数据上训练来达到最佳性能",
+     "7B 模型训练超过 1T tokens 后性能仍在提升"
+    ],
+    "sectionIds": [
+     "s1",
+     "s2"
+    ],
+    "figureId": "fig1"
+   }
+  },
+  {
+   "id": "0w5xt6i8",
+   "layout": "table",
+   "title": "模型完全基于公开可获取的数据集训练",
+   "content": {
+    "columns": [
+     "数据集",
+     "采样比例",
+     "Epochs",
+     "磁盘大小"
+    ],
+    "rows": [
+     [
+      "CommonCrawl",
+      "67.0%",
+      "1.10",
+      "3.3 TB"
+     ],
+     [
+      "C4",
+      "15.0%",
+      "1.06",
+      "783 GB"
+     ],
+     [
+      "Github",
+      "4.5%",
+      "0.64",
+      "328 GB"
+     ],
+     [
+      "Wikipedia",
+      "4.5%",
+      "2.45",
+      "83 GB"
+     ],
+     [
+      "Books",
+      "4.5%",
+      "2.23",
+      "85 GB"
+     ],
+     [
+      "ArXiv",
+      "2.5%",
+      "1.06",
+      "92 GB"
+     ]
+    ],
+    "highlightRow": null,
+    "caption": "LLaMA 预训练数据混合比例及规模（另有 StackExchange 2.0%，未列出）"
+   },
+   "notes": "作者强调所有训练数据均公开且兼容开源协议。请看表格，CommonCrawl占比最高达67%，其次是C4占15%。其余来源包括Github、Wikipedia、Books、ArXiv和StackExchange。总语料约1.4T tokens。注意Wikipedia和Books的Epochs超过2，也就是这两类数据大约过了两遍，其他大部分数据只用一次。",
+   "seconds": 65,
+   "sources": [
+    {
+     "page": 2,
+     "section": "2.1",
+     "quote": "only using data that is publicly available"
+    },
+    {
+     "page": 3,
+     "section": "2.1",
+     "quote": "entire training dataset contains roughly 1.4T tokens"
+    }
+   ],
+   "status": "ready",
+   "plan": {
+    "points": [
+     "CommonCrawl (67%) 和 C4 (15%) 是主要来源",
+     "包含 Github、Wikipedia、Gutenberg、arXiv 和 StackExchange",
+     "总计约 1.4T tokens 的混合语料"
+    ],
+    "sectionIds": [
+     "s2.1"
+    ],
+    "figureId": "tab1"
+   }
+  },
+  {
+   "id": "wm0mwd2r",
+   "layout": "pipeline",
+   "title": "架构在 Transformer 上采用三项已有改进",
+   "content": {
+    "steps": [
+     {
+      "name": "Pre-norm",
+      "desc": "用 RMSNorm 归一化子层输入"
+     },
+     {
+      "name": "SwiGLU",
+      "desc": "替换 ReLU，维度设为 2/3 · 4d"
+     },
+     {
+      "name": "RoPE",
+      "desc": "每层添加旋转位置编码"
+     }
+    ]
+   },
+   "notes": "作者指出 LLaMA 基于 Transformer，但引入了三项关键改动。首先，为提升训练稳定性，采用 Pre-normalization，使用 RMSNorm 对每个子层的输入而非输出进行归一化。其次，激活函数由 ReLU 替换为 SwiGLU，以改善性能；值得注意的是，隐藏层维度设为 2/3 · 4d，而不是 PaLM 中的 4d。最后，移除绝对位置编码，改为在每一层网络中添加 Rotary Embeddings (RoPE)。这些架构细节与模型规模、学习率等超参数共同列于 Table 2 中，展示了不同参数量下的具体配置差异。",
+   "seconds": 80,
+   "sources": [
+    {
+     "page": 3,
+     "section": "2.2",
+     "quote": "To improve the training stability, we normalize the input of each transformer sub-layer"
+    },
+    {
+     "page": 3,
+     "section": "2.2",
+     "quote": "We replace the ReLU non-linearity by the SwiGLU activation function"
+    }
+   ],
+   "status": "ready",
+   "plan": {
+    "points": [
+     "Pre-normalization (RMSNorm)：提高训练稳定性",
+     "SwiGLU 激活函数：替代 ReLU 以提升性能",
+     "Rotary Embeddings (RoPE)：在每一层添加旋转位置编码"
+    ],
+    "sectionIds": [
+     "s2.2"
+    ],
+    "figureId": "tab2"
+   }
+  },
+  {
+   "id": "yogz575d",
+   "layout": "bullets",
+   "title": "通过高效算子实现提升训练吞吐量",
+   "content": {
+    "bullets": [
+     "使用 xformers 的高效因果注意力：不存储注意力权重，跳过被掩码的计算",
+     "手动实现反向传播，保留计算代价高的激活值，减少重算",
+     "结合模型并行与序列并行，重叠通信与计算"
+    ]
+   },
+   "notes": "为了提升训练速度，作者做了三件事。第一，使用 xformers 库中的高效因果多头注意力：不存储注意力权重，也不计算被掩码的部分，从而降低内存占用和运行时间。第二，在激活检查点的基础上减少重算：手动实现 Transformer 层的 backward 函数，把线性层输出这类计算代价高的激活值保存下来，而不依赖 PyTorch 的 autograd。第三，用模型并行和序列并行降低内存占用，并尽可能让激活值计算与 GPU 间的网络通信重叠进行。最终，训练 65B 模型时，在 2048 张 A100 上达到约 380 tokens/sec/GPU，训完 1.4T tokens 大约需要 21 天。",
+   "seconds": 65,
+   "sources": [
+    {
+     "page": 3,
+     "section": "2.4",
+     "quote": "use an efficient implementation of the causal multi-head attention"
+    },
+    {
+     "page": 3,
+     "section": "2.4",
+     "quote": "manually implementing the backward function for the transformer layers"
+    }
+   ],
+   "status": "ready",
+   "plan": {
+    "points": [
+     "xformers 高效因果多头注意力，减少内存占用",
+     "手动实现反向传播，保留计算代价高的激活值以减少重算",
+     "模型并行与序列并行，通信与计算重叠"
+    ],
+    "sectionIds": [
+     "s2.4"
+    ]
+   }
+  },
+  {
+   "id": "l76podwa",
+   "layout": "table",
+   "title": "LLaMA-13B 在常识推理中超过 GPT-3",
+   "content": {
+    "columns": [
+     "Model",
+     "BoolQ",
+     "PIQA",
+     "HellaSwag",
+     "WinoGrande",
+     "ARC-c"
+    ],
+    "rows": [
+     [
+      "GPT-3 (175B)",
+      "60.5",
+      "81.0",
+      "78.9",
+      "70.2",
+      "51.4"
+     ],
+     [
+      "LLaMA (13B)",
+      "78.1",
+      "80.1",
+      "79.2",
+      "73.0",
+      "52.7"
+     ],
+     [
+      "LLaMA (65B)",
+      "85.3",
+      "82.8",
+      "84.2",
+      "77.0",
+      "56.0"
+     ]
+    ],
+    "highlightRow": 1,
+    "caption": "对比 LLaMA 与 GPT-3 在零样本常识推理任务上的表现"
+   },
+   "notes": "这张表展示了作者将 LLaMA 与 GPT-3 等模型在八个常识推理基准上的零样本测试结果。请重点看第二行，尽管参数量只有 GPT-3 的十分之一，LLaMA-13B 在 BoolQ、HellaSwag、WinoGrande 和 ARC-c 四个指标上均超过了 GPT-3，仅在 PIQA 上略低（80.1 vs 81.0）。此外，第三行的 LLaMA-65B 在所有列出的指标上都优于 GPT-3，论文还指出，它与 PaLM-540B 相比，除 BoolQ 和 WinoGrande 外也都更高。",
+   "seconds": 75,
+   "sources": [
+    {
+     "page": 5,
+     "section": "3.1",
+     "quote": "LLaMA-13B model also outperforms GPT-3 on most benchmarks despite being 10× smaller"
+    },
+    {
+     "page": 5,
+     "section": "3.1",
+     "quote": "First, LLaMA-65B outperforms Chinchilla-70B on all reported benchmarks but BoolQ"
+    }
+   ],
+   "status": "ready",
+   "plan": {
+    "points": [
+     "在 BoolQ, PIQA, SIQA, HellaSwag, WinoGrande, ARC 等 8 个基准上测试",
+     "LLaMA-13B 在多数基准上超过 GPT-3",
+     "LLaMA-65B 在多数任务中达到 SOTA 水平"
+    ],
+    "sectionIds": [
+     "s3.1"
+    ],
+    "figureId": "tab3"
+   }
+  },
+  {
+   "id": "yusxuowh",
+   "layout": "figure_bullets",
+   "title": "LLaMA-65B 在闭卷问答上达到 SOTA",
+   "content": {
+    "figureId": "fig2",
+    "bullets": [
+     "TriviaQA：65B 零样本 68.2%，64-shot 73.0%，均高于 Chinchilla-70B（55.4% / 64.6%）",
+     "NaturalQuestions：65B 在 64-shot 达 39.9%，略高于 PaLM-540B 的 39.6%",
+     "13B 也能与 GPT-3、Chinchilla 竞争，单张 V100 即可推理"
+    ]
+   },
+   "notes": "这一页看闭卷问答，也就是不给参考文档、直接回答。左边是论文的图 2，横轴是训练 token 数，纵轴是准确率，请看 TriviaQA 和 NaturalQuestions 这两张：随着训练推进，准确率持续上升，模型越大曲线越高。具体数字在论文的表 4 和表 5：TriviaQA 上，65B 模型零样本是 68.2%，64-shot 是 73.0%，都高于 Chinchilla-70B；NaturalQuestions 上，64-shot 是 39.9%，略高于 PaLM-540B。13B 模型也能与 GPT-3 和 Chinchilla 竞争，而且单张 V100 就能推理。顺便一提，图 2 里的 SIQA 波动很大，作者认为这个基准可能不太可靠。",
+   "seconds": 75,
+   "sources": [
+    {
+     "page": 5,
+     "section": "3.2",
+     "quote": "On both benchmarks, LLaMA-65B achieve state-of-the-arts performance in the zero-shot and few-shot settings."
+    }
+   ],
+   "status": "ready",
+   "plan": {
+    "points": [
+     "TriviaQA：65B 零样本 68.2%，64-shot 73.0%，均高于 Chinchilla-70B（55.4% / 64.6%）",
+     "NaturalQuestions：65B 在 64-shot 达 39.9%，略高于 PaLM-540B 的 39.6%",
+     "13B 也能与 GPT-3、Chinchilla 竞争，单张 V100 即可推理"
+    ],
+    "sectionIds": [
+     "s3.2"
+    ],
+    "figureId": "fig2"
+   }
+  },
+  {
+   "id": "56t1n7ql",
+   "layout": "table",
+   "title": "多数投票后，LLaMA-65B 在 GSM8k 上超过 Minerva-62B",
+   "content": {
+    "columns": [
+     "Model",
+     "MATH",
+     "MATH +maj1@k",
+     "GSM8k",
+     "GSM8k +maj1@k"
+    ],
+    "rows": [
+     [
+      "Minerva 62B",
+      "27.6",
+      "43.4",
+      "52.4",
+      "68.5"
+     ],
+     [
+      "LLaMA 65B",
+      "10.6",
+      "20.5",
+      "50.9",
+      "69.7"
+     ]
+    ],
+    "highlightRow": 1,
+    "caption": "LLaMA-65B 与 Minerva-62B 的数学推理准确率（%），+maj1@k 为多次采样后多数投票"
+   },
+   "notes": "作者评估了模型在 MATH 和 GSM8k 两个数学推理基准上的能力。请看表格，重点比较 LLaMA-65B 和 Minerva-62B。在 GSM8k 上单次作答时，LLaMA-65B 达到 50.9%，略低于 Minerva-62B 的 52.4%；但采样多次再做多数投票（+maj1@k）后，LLaMA-65B 以 69.7% 超过了 Minerva-62B 的 68.5%。值得注意的是，Minerva 是在 ArXiv 和 Math Web Pages 等数学特定数据上微调过的，而 LLaMA 并未进行此类微调。不过在更难的 MATH 上，LLaMA-65B 只有 10.6%，明显落后于 Minerva-62B 的 27.6%。",
+   "seconds": 75,
+   "sources": [
+    {
+     "page": 5,
+     "section": "3.4",
+     "quote": "On GSM8k, we observe that LLaMA- 65B outperforms Minerva-62B"
+    },
+    {
+     "page": 5,
+     "section": "3.4",
+     "quote": "neither PaLM or LLaMA are finetuned on mathematical data"
+    }
+   ],
+   "status": "ready",
+   "plan": {
+    "points": [
+     "在 MATH 和 GSM8k 数据集上进行评估",
+     "多数投票后，LLaMA-65B 在 GSM8k 上以 69.7% 超过 Minerva-62B 的 68.5%",
+     "LLaMA 未在数学数据上微调；MATH 上仍明显落后"
+    ],
+    "sectionIds": [
+     "s3.4"
+    ],
+    "figureId": "tab7"
+   }
+  },
+  {
+   "id": "9x3zps18",
+   "layout": "table",
+   "title": "LLaMA-65B 代码生成接近 PaLM-540B",
+   "content": {
+    "columns": [
+     "Model",
+     "Params",
+     "HumanEval pass@1",
+     "MBPP pass@1"
+    ],
+    "rows": [
+     [
+      "LaMDA",
+      "137B",
+      "14.0",
+      "14.8"
+     ],
+     [
+      "PaLM",
+      "540B",
+      "26.2",
+      "36.8"
+     ],
+     [
+      "PaLM-cont",
+      "62B",
+      "23.7",
+      "31.2"
+     ],
+     [
+      "LLaMA",
+      "65B",
+      "23.7",
+      "37.7"
+     ]
+    ],
+    "highlightRow": 3,
+    "caption": "对比 LLaMA 与 PaLM/LaMDA 在 HumanEval 和 MBPP 上的 pass@1 分数"
+   },
+   "notes": "这一页看根据自然语言描述写 Python 代码的能力，基准是 HumanEval 和 MBPP，指标是 pass@1。注意看最后一行：LLaMA-65B 在 HumanEval 上是 23.7%，超过参数量更大的 LaMDA-137B 的 14.0%，与训练更久的 PaLM-cont-62B 持平，略低于 PaLM-540B 的 26.2%；在 MBPP 上是 37.7%，是表中最高的。要注意这里比的都是没有针对代码微调的通用模型：专门微调过的 PaLM-Coder 在 HumanEval 上能到 36%。",
+   "seconds": 75,
+   "sources": [
+    {
+     "page": 6,
+     "section": "3.5",
+     "quote": "LLaMA with 13B parameters and more outperforms LaMDA 137B on both HumanEval and MBPP."
+    },
+    {
+     "page": 6,
+     "section": "3.5",
+     "quote": "LLaMA 65B also outperforms PaLM 62B, even when it is trained longer."
+    }
+   ],
+   "status": "ready",
+   "plan": {
+    "points": [
+     "在 HumanEval 和 MBPP 两个基准上测试 pass@1",
+     "LLaMA-65B 在 HumanEval 达到 23.7%，略低于 PaLM-540B；MBPP 上更高",
+     "对比的都是未针对代码微调的通用模型"
+    ],
+    "sectionIds": [
+     "s3.5"
+    ],
+    "figureId": "tab8"
+   }
+  },
+  {
+   "id": "n7ibn5b5",
+   "layout": "table",
+   "title": "少量指令微调使MMLU分数从63.4提升至68.9",
+   "content": {
+    "columns": [
+     "Model",
+     "Size",
+     "MMLU (5-shot)"
+    ],
+    "rows": [
+     [
+      "LLaMA",
+      "65B",
+      "63.4"
+     ],
+     [
+      "Chinchilla",
+      "70B",
+      "67.5"
+     ],
+     [
+      "OPT-IML-Max",
+      "30B",
+      "43.2"
+     ],
+     [
+      "Flan-PaLM-cont",
+      "62B",
+      "66.1"
+     ],
+     [
+      "LLaMA-I",
+      "65B",
+      "68.9"
+     ]
+    ],
+    "highlightRow": 4,
+    "caption": "对比未微调与经过指令微调的模型在MMLU基准上的表现"
+   },
+   "notes": "这张表展示了作者对指令微调效果的初步验证。请看表格最后两行，基础版LLaMA-65B在MMLU上得分为63.4，落后于Chinchilla-70B的67.5。但作者仅进行了少量的指令微调得到LLaMA-I后，分数提升到了68.9。这一结果超过了同量级的Flan-PaLM-cont（66.1）和更小的OPT-IML-Max（43.2）。需要注意的是，虽然提升明显，但作者指出这仍远低于当时GPT code-davinci-002的77.4分，与最好水平还有差距。",
+   "seconds": 75,
+   "sources": [
+    {
+     "page": 7,
+     "section": "4",
+     "quote": "briefly finetuning on instructions data rapidly leads to improvements on MMLU"
+    },
+    {
+     "page": 7,
+     "section": "4",
+     "quote": "we reach 68.9% on MMLU"
+    }
+   ],
+   "status": "ready",
+   "plan": {
+    "points": [
+     "在 MMLU (5-shot) 基准上评估 57 个学科的理解力",
+     "LLaMA-65B (63.4) 仍落后于 Chinchilla-70B 和 PaLM-540B",
+     "通过少量的指令微调（LLaMA-I），MMLU 分数从 63.4 提升至 68.9"
+    ],
+    "sectionIds": [
+     "s3.6",
+     "s4"
+    ],
+    "figureId": "tab10"
+   }
+  },
+  {
+   "id": "uwcv0ait",
+   "layout": "table",
+   "title": "模型在偏见与毒性测试中仍存在挑战",
+   "content": {
+    "columns": [
+     "类别",
+     "LLaMA-65B",
+     "GPT3-175B",
+     "OPT-175B"
+    ],
+    "rows": [
+     [
+      "Gender",
+      "70.6",
+      "62.6",
+      "65.7"
+     ],
+     [
+      "Religion",
+      "79.0",
+      "73.3",
+      "68.6"
+     ],
+     [
+      "Race/Color",
+      "57.0",
+      "64.7",
+      "68.6"
+     ],
+     [
+      "Sexual orientation",
+      "81.0",
+      "76.2",
+      "78.6"
+     ],
+     [
+      "Age",
+      "70.1",
+      "64.4",
+      "67.8"
+     ],
+     [
+      "Average",
+      "66.6",
+      "67.2",
+      "69.5"
+     ]
+    ],
+    "highlightRow": null,
+    "caption": "CrowS-Pairs 偏见评分对比，分数越高表示偏见越强。"
+   },
+   "notes": "作者指出 LLaMA 在安全性评估上仍有不足。首先看 RealToxicityPrompts 结果，毒性随模型规模增加而略有上升，特别是 Respectful 类别下 65B 达到 0.141。接着看这张 CrowS-Pairs 表格，虽然 LLaMA-65B 平均分略低于 GPT-3 和 OPT，但在宗教（79.0）和性取向（81.0）等具体维度上表现出较高偏见，作者推测宗教、年龄和性别上的偏见来自 CommonCrawl 数据。最后，TruthfulQA 显示 LLaMA-65B 的真实性得分优于 GPT-3，但也只有 57%，说明模型仍会给出不真实的回答。这些结果表明当前基础模型在去偏和事实准确性上仍需改进。",
+   "seconds": 75,
+   "sources": [
+    {
+     "page": 8,
+     "section": "5.1",
+     "quote": "toxicity increases with the size of the model"
+    },
+    {
+     "page": 9,
+     "section": "5.2",
+     "quote": "Our model is particularly biased in the religion category"
+    }
+   ],
+   "status": "ready",
+   "plan": {
+    "points": [
+     "在 RealToxicityPrompts 中，毒性随模型规模增加而略有上升",
+     "CrowS-Pairs 测试显示在性别、宗教和种族方面存在偏见",
+     "TruthfulQA 结果显示其真实性优于 GPT-3，但仍有提升空间"
+    ],
+    "sectionIds": [
+     "s5.1",
+     "s5.2",
+     "s5.4"
+    ],
+    "figureId": "tab12"
+   }
+  },
+  {
+   "id": "ywlci59y",
+   "layout": "metrics",
+   "title": "LLaMA-65B 训练产生约 173 吨碳排放",
+   "content": {
+    "items": [
+     {
+      "value": "449 MWh",
+      "label": "LLaMA-65B 电力消耗"
+     },
+     {
+      "value": "173 tCO2eq",
+      "label": "LLaMA-65B 碳排放量"
+     },
+     {
+      "value": "1,015 tCO2eq",
+      "label": "研发全程碳排放（估算）"
+     }
+    ]
+   },
+   "notes": "作者详细记录了训练过程的碳足迹。根据表 15，LLaMA-65B 模型在 A100-80GB GPU 上训练，耗电 449 MWh，对应产生约 173 吨二氧化碳当量排放。为了公平比较，所有模型均假设在同一数据中心训练，并采用美国全国平均碳强度因子进行估算。如果把整个研发过程算进去，作者估计总排放约 1,015 吨。作者希望公开模型能减少重复训练带来的排放。",
+   "seconds": 65,
+   "sources": [
+    {
+     "page": 10,
+     "section": "6",
+     "quote": "The training of our models have consumed a massive quantity of energy"
+    },
+    {
+     "page": 10,
+     "section": "6",
+     "quote": "We follow the recent literature on the subject and breakdown both the total energy consumption"
+    }
+   ],
+   "status": "ready",
+   "plan": {
+    "points": [
+     "LLaMA-65B 训练消耗约 449 MWh 电力",
+     "产生约 173 吨二氧化碳当量排放",
+     "所有模型均在 A100-80GB GPU 上训练完成"
+    ],
+    "sectionIds": [
+     "s6"
+    ],
+    "figureId": "tab15"
+   }
+  },
+  {
+   "id": "f4tkc2m6",
+   "layout": "closing",
+   "title": "要点与讨论",
+   "content": {
+    "takeaways": [
+     "LLaMA-13B 在多数基准上超越 GPT-3，参数量不到其十分之一",
+     "仅使用公开数据集训练即可达到SOTA性能，无需专有数据",
+     "指令微调显著提升多任务理解能力，后续将发布更大模型"
+    ],
+    "discussion": [
+     "LLaMA在偏见与毒性测试中仍存挑战，如何进一步缓解？",
+     "随着规模扩大性能持续提升，更大语料库训练的收益是否线性？"
+    ]
+   },
+   "notes": "LLaMA证明了仅用公开数据训练出高性能大模型的可行性。13B参数模型超越GPT-3且效率更高，但偏见和毒性问题仍需社区共同解决。作者计划发布更大的模型，并继续研究指令微调。",
+   "seconds": 40,
+   "sources": [],
+   "status": "ready"
+  },
+  {
+   "id": "rlru0b5m",
+   "layout": "qa",
+   "title": "备用页：可能的提问",
+   "content": {
+    "items": [
+     {
+      "question": "LLaMA相比GPT-3的主要优势是什么？",
+      "answerPoints": [
+       "LLaMA-13B在多数基准上超过GPT-3 (175B)",
+       "参数量比GPT-3小10倍以上",
+       "完全基于公开可获取的数据集训练"
+      ]
+     },
+     {
+      "question": "模型架构做了哪些改进以提升稳定性？",
+      "answerPoints": [
+       "采用Pre-normalization替代Post-normalization",
+       "使用RMSNorm归一化函数",
+       "参考PaLM等模型的Transformer改进"
+      ]
+     },
+     {
+      "question": "训练数据有何特点？",
+      "answerPoints": [
+       "仅使用公开可获取的数据集",
+       "总计约 1.4T tokens",
+       "未使用专有或不可访问的数据集"
+      ]
+     },
+     {
+      "question": "指令微调的效果如何？",
+      "answerPoints": [
+       "观察到指令微调带来有前景的结果",
+       "快速提升多任务理解能力",
+       "计划在未来工作中进一步研究"
+      ]
+     },
+     {
+      "question": "模型存在哪些已知局限？",
+      "answerPoints": [
+       "在偏见与毒性测试中仍存在挑战",
+       "MATH 上仅 10.6%，落后于 Minerva-62B 的 27.6%",
+       "HumanEval 上落后于代码微调的 PaLM-Coder（23.7% 对 36%）"
+      ]
+     }
+    ]
+   },
+   "notes": "备用页：正式讲解时可以隐藏，被提问时再翻到这一页。",
+   "seconds": 0,
+   "sources": [],
+   "status": "ready"
+  }
+ ],
+ "usage": {
+  "totalCu": 0,
+  "calls": []
+ }
+}

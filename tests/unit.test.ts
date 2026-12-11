@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import JSZip from 'jszip';
-import { firstObject, NdjsonReader, parseJsonLoose } from '../src/pipeline/json';
+import { firstObject, looseObjects, NdjsonReader, parseJsonLoose } from '../src/pipeline/json';
 import { extractNumbers, missingNumbers } from '../src/checks/numbers';
 import { findQuote, formatRefs, resolveSources } from '../src/checks/sources';
 import { cleanAuthors, normalizeContent, normalizeTiming } from '../src/pipeline/run';
@@ -18,6 +18,11 @@ describe('json extraction', () => {
     expect(firstObject('Sure! ```json\n{"a":{"b":"}"}}\n``` done')).toBe('{"a":{"b":"}"}}');
     expect(parseJsonLoose('```json\n{"x":[1,2,],}\n```').value).toEqual({ x: [1, 2] });
     expect(parseJsonLoose('no json here').error).toBeTruthy();
+  });
+  it('finds outline objects however the model lays them out', () => {
+    const want = [{ t: 'a' }, { t: 'b', p: ['{x'] }];
+    for (const s of ['{"t":"a"}\n{"t":"b","p":["{x"]}', JSON.stringify(want), '```json\n' + JSON.stringify(want, null, 2) + '\n```', JSON.stringify({ slides: want }), '<think>{"t":"no"}</think>\n' + JSON.stringify(want)]) expect(looseObjects(s)).toEqual(want);
+    expect(looseObjects('sorry')).toEqual([]);
   });
   it('reads streamed NDJSON incrementally', () => {
     const r = new NdjsonReader<{ t: string }>();
@@ -209,5 +214,20 @@ describe('exports', () => {
   it('lists slide points when a slide has no notes', () => {
     const s = deck.slides.find((x) => x.layout === 'metrics')!;
     expect(slidePoints({ ...s, notes: '' }).length).toBeGreaterThan(1);
+  });
+});
+
+describe('table layout', () => {
+  const table = (columns: string[]) => {
+    const deck = JSON.parse(readFileSync('src/example/llama-zh.json', 'utf8')) as Deck;
+    const s = deck.slides.find((x) => x.layout === 'table')!;
+    const slide = { ...s, content: { columns, rows: [['a', '1', '2', '3']], highlightRow: 0, caption: '表注' } } as Slide;
+    return renderSlide(deck, slide, 1).els.find((e) => e.t === 'table') as { rowH: number; size: number };
+  };
+  it('leaves room for a header that wraps, so the caption stays below the table', () => {
+    const one = table(['Model', 'A', 'B', 'C']);
+    const two = table(['Model', 'Params', 'HumanEval pass@1', 'MBPP pass@1']);
+    expect(two.size).toBe(one.size);
+    expect(two.rowH).toBeGreaterThan(one.rowH * 1.4);
   });
 });

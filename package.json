@@ -6,6 +6,8 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build && node scripts/postbuild.mjs",
+    "dev:web": "node scripts/prepare.mjs && vite --mode web",
+    "build:web": "node scripts/prepare.mjs && tsc --noEmit && vite build --mode web",
     "test": "vitest run",
     "validate": "anna-app validate --strict",
     "predev": "node scripts/prepare.mjs",

@@ -2,10 +2,13 @@
  * Thin wrapper over the Anna App runtime SDK.
  *
  * - Inside Anna the SDK is imported at runtime from the host origin (never bundled).
+ * - The web build (__WEB__) talks to OpenRouter, or an API of the visitor's choice, with their own key (see web.ts).
  * - Opened standalone (vite dev / plain browser) we fall back to an in-page mock host
  *   so the whole UI can be developed and demoed without spending CU.
  * Every LLM call goes through `complete` / `stream` here so usage is recorded in one place.
  */
+
+import { getApi, getConfig, partOf } from './key';
 
 export interface LlmMessage {
   role: 'user' | 'assistant';
@@ -53,7 +56,7 @@ export class HostError extends Error {
 }
 
 export interface Host {
-  mode: 'anna' | 'mock';
+  mode: 'anna' | 'mock' | 'web';
   rt: Rt;
   entryPayload: Record<string, unknown>;
   runtimeState: Record<string, unknown>;
@@ -68,6 +71,11 @@ const SDK_PINNED = /^\/static\/anna-apps\/_sdk\/[\w.-]+\/index\.js(\?v=[0-9a-f]+
 
 export async function connectHost(): Promise<Host> {
   if (host) return host;
+  if (__WEB__) {
+    const { createWebRuntime } = await import('./web');
+    host = { mode: 'web', rt: createWebRuntime(), entryPayload: {}, runtimeState: {}, locale: navigator.language, theme: 'light' };
+    return host;
+  }
   const params = new URLSearchParams(location.search);
   const embedded = window.parent !== window && params.has('wid');
   if (embedded) {
@@ -126,7 +134,12 @@ export const PLANNER_MODEL = 'google/gemini-3-flash-preview';
 const PLANNER_STEPS = new Set(['outline']);
 let plannerOk = true;
 
+/** Web build: the model the visitor picked for this step. Never swapped for another one. */
+const chosenModel = (step: string) => (__WEB__ && getApi(partOf(step))?.model) || undefined;
+
 function modelFor(step: string): string | undefined {
+  const chosen = chosenModel(step);
+  if (chosen) return chosen;
   return PLANNER_STEPS.has(step) && plannerOk ? PLANNER_MODEL : models[0];
 }
 
@@ -166,10 +179,23 @@ function isProviderError(e: HostError) {
   return /PROVIDER|MODEL_UNAVAILABLE|-32003|-32110/i.test(String(e.code)) || /upstream LLM call failed|no longer available|model not found/i.test(e.message);
 }
 
+/** Notes which step failed, and stops the model fallback when the visitor picked the model. */
+function stepError(e: unknown, step: string): HostError {
+  const err = wrapErr(e);
+  if (!__WEB__) return err;
+  const chosen = chosenModel(step);
+  const code = chosen && isProviderError(err) ? 'CHOSEN_MODEL' : err.code;
+  return new HostError(err.message, code, { ...err.details, step, model: chosen });
+}
+
 export type UsageSink = (step: string, r: LlmResult) => void;
 let usageSink: UsageSink = () => {};
 export function onUsage(fn: UsageSink) {
   usageSink = fn;
+}
+
+function plannerDown() {
+  plannerOk = false;
 }
 
 function toResult(res: any): LlmResult {
@@ -194,9 +220,9 @@ export async function complete(step: string, req: LlmRequest, attempt = 0): Prom
     usageSink(step, r);
     return r;
   } catch (e) {
-    const err = wrapErr(e);
+    const err = stepError(e, step);
     if (isProviderError(err) && PLANNER_STEPS.has(step) && plannerOk) {
-      plannerOk = false;
+      plannerDown();
       return complete(step, req, attempt);
     }
     if (isProviderError(err) && attempt < 2 && models.length > 1) {
@@ -230,9 +256,9 @@ export async function stream(step: string, req: LlmRequest, onText: (delta: stri
     }
     throw new HostError('stream ended without a complete frame', 'stream_closed');
   } catch (e: any) {
-    const err = wrapErr(e);
+    const err = stepError(e, step);
     if (isProviderError(err) && !full && PLANNER_STEPS.has(step) && plannerOk) {
-      plannerOk = false;
+      plannerDown();
       return stream(step, req, onText, attempt);
     }
     if (isProviderError(err) && !full && attempt < 2 && models.length > 1) {
@@ -262,6 +288,15 @@ export function describeError(e: unknown): string {
   const err = wrapErr(e);
   const d = err.details || {};
   const code = String(err.code || '');
+  if (__WEB__) {
+    if (code === 'KEY_MISSING') return '还没有填写 API Key，请点右上角设置。';
+    const whose = getConfig()?.split && d.step ? (partOf(d.step) === 'outline' ? '大纲的' : '正文的') : '';
+    if (code === 'CHOSEN_MODEL') return `${whose}模型 ${d.model} 暂时不可用（可能是地区限制），请点右上角换一个。`;
+    if (code === 'KEY_INVALID') return whose + 'API Key 无效或已停用，请点右上角重新填写。';
+    if (code === 'CREDITS') return whose + 'API 额度不足：请充值，或调高这个 Key 的消费上限后重试。';
+    if (code === 'RATE_LIMIT') return '请求太频繁，被 API 平台限流了，请稍等再试。';
+    if (code === 'NETWORK') return '连不上 API，请检查网络后重试。';
+  }
   if (/QUOTA|quota_exceeded|-32102/i.test(code) || /quota/i.test(err.message)) {
     const need = d.requiredCu ?? d.required_cu;
     const left = d.remainingCu ?? d.remaining_cu;

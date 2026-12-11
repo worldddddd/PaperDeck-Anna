@@ -1,7 +1,10 @@
 /** Tolerant JSON extraction from model output (code fences, chatter, trailing commas). */
 
 export function stripFences(s: string): string {
-  return s.replace(/```(?:json|ndjson)?/gi, '').trim();
+  return s
+    .replace(/<think>[\s\S]*?<\/think>/gi, '') // reasoning some models print before the answer
+    .replace(/```(?:json|ndjson)?/gi, '')
+    .trim();
 }
 
 /** Returns the first balanced {...} object in the text, or null. */
@@ -48,6 +51,23 @@ export function parseJsonLoose<T = unknown>(text: string): { value?: T; error?: 
       return { error: (e1 as Error).message };
     }
   }
+}
+
+/**
+ * Every object in the text, however it is laid out: one per line, pretty-printed, in an array,
+ * or wrapped as {"slides":[…]}. For models that do not stick to NDJSON.
+ */
+export function looseObjects<T = unknown>(text: string): T[] {
+  const out: T[] = [];
+  let rest = stripFences(text);
+  for (let obj = firstObject(rest); obj; obj = firstObject(rest)) {
+    rest = rest.slice(rest.indexOf(obj) + obj.length);
+    const v = parseJsonLoose<Record<string, unknown>>(obj).value;
+    if (!v) continue;
+    const list = Object.values(v).find((x) => Array.isArray(x) && x.length && x.every((y) => y && typeof y === 'object' && !Array.isArray(y)));
+    out.push(...((list ?? [v]) as T[]));
+  }
+  return out;
 }
 
 /**

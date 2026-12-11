@@ -4,8 +4,9 @@ import { LAYOUT_NAMES } from '../layouts';
 import { themeById } from '../layouts/model';
 import type { ContentOf, Deck, LayoutId, PaperDigest, Slide } from '../schema/deck';
 import { BODY_LAYOUTS } from '../schema/deck';
+import { aboutCost } from '../store/cost';
 import { estimate } from '../store/persist';
-import { editSlide, exportDeck, generateAll, go, hasPdf, select, setFonts, setSlideFigure, setTheme, slideOp, stopGeneration, useApp } from '../store/app';
+import { EXAMPLE_ID, openExample, editSlide, exportDeck, generateAll, go, hasPdf, select, setFonts, setSlideFigure, setTheme, slideOp, stopGeneration, useApp } from '../store/app';
 import { fontSummary, FontPicker, ThemePicker } from './Appearance';
 import { CropModal } from './CropModal';
 import { Icon } from './icons';
@@ -74,7 +75,7 @@ export function Editor() {
         ) : (
           pending > 0 && (
             <button class="btn ghost" onClick={() => generateAll()}>
-              继续生成剩余 {pending} 页 · 约 {estimate('slide', pending).toFixed(1)} CU
+              继续生成剩余 {pending} 页 · {aboutCost(estimate('slide', pending))}
             </button>
           )
         )}
@@ -122,6 +123,19 @@ export function Editor() {
           )}
         </div>
       </div>
+      {__WEB__ && deck.id === EXAMPLE_ID && (
+        <div class="example-note small">
+          <span>
+            这是案例：内容提前由系统生成。
+          </span>
+          <button class="link" disabled={s.generating || s.openingExample} onClick={() => confirm('放弃你在案例里做的修改，恢复原样？') && openExample(true)}>
+            恢复原样
+          </button>
+          <button class="link" onClick={() => go('home')}>
+            换成我的论文
+          </button>
+        </div>
+      )}
       {look && (
         <div class="look-panel" role="dialog" aria-label="外观">
           <div class="look-head">
@@ -191,7 +205,7 @@ function SlidePanel({ deck, slide, index, digest, onCrop }: { deck: Deck; slide:
   const busy = slide.status === 'generating';
   const fixed = slide.layout === 'title' || slide.layout === 'section';
   const overflow = overflowOf(deck, slide, index);
-  const one = estimate('slide').toFixed(1);
+  const one = aboutCost(estimate('slide'));
   const figId = (slide.content as { figureId?: string } | null)?.figureId ?? slide.plan?.figureId;
   return (
     <div class="panel-inner">
@@ -200,7 +214,7 @@ function SlidePanel({ deck, slide, index, digest, onCrop }: { deck: Deck; slide:
           <div class="row gap wrap">
             {slide.status === 'error' || !slide.content ? (
               <button class="btn small primary" disabled={busy} onClick={() => slideOp(slide.id, 'retry')}>
-                {slide.status === 'error' ? '重试' : '生成本页'} · 约 {one} CU
+                {slide.status === 'error' ? '重试' : '生成本页'} · {one}
               </button>
             ) : (
               <>
@@ -226,7 +240,7 @@ function SlidePanel({ deck, slide, index, digest, onCrop }: { deck: Deck; slide:
               </button>
             </div>
           )}
-          <p class="muted tiny">只重新生成这一页，约 {one} CU</p>
+          <p class="muted tiny">只重新生成这一页，{one}</p>
         </div>
       )}
       {(slide.error || overflow || slide.warnings?.length) && (

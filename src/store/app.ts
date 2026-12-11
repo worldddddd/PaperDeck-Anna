@@ -1,12 +1,18 @@
 import { useEffect, useState } from 'preact/hooks';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 import { chooseModels, describeError, getHost, onUsage, saveFile, setWindowTitle } from '../host/anna';
+import { getConfig } from '../host/key';
 import { buildPptx, pptxFileName, type PptxOptions } from '../export/pptx';
 import { buildScriptDocx, scriptFileName } from '../export/script';
 import { cropFigure, openPdf, parsePdf } from '../pdf/browser';
 import { generateOutline, generateSlide, generateWrapup, newDeck, pool, uid, type Settings } from '../pipeline/run';
 import type { Deck, Figure, LayoutId, PaperDigest, Slide } from '../schema/deck';
 import { deleteDeck as removeDeck, listDecks, loadDeck, loadStats, recordStat, saveDeck, saveDigest, type DeckSummary } from './persist';
+
+import { costText } from './cost';
+
+/** The ready-made deck shown on the web build. */
+export const EXAMPLE_ID = 'example-llama';
 
 export type Screen = 'home' | 'setup' | 'outline' | 'editor';
 
@@ -23,6 +29,7 @@ export interface AppState {
   fileName?: string;
   parsing?: { page: number; of: number } | null;
   parseError?: string;
+  outlineError?: string; // stays on the setup page; a toast is gone before it is read
   digest?: PaperDigest;
   cropping?: { done: number; of: number } | null;
   settings: Settings;
@@ -32,6 +39,9 @@ export interface AppState {
   generating?: boolean;
   selected?: string; // slide id
   exporting?: boolean;
+  // web build only
+  keyDialog?: boolean;
+  openingExample?: boolean;
   toasts: Toast[];
 }
 
@@ -100,6 +110,23 @@ function patchSlide(id: string, fn: (s: Slide) => Slide) {
   setDeck({ ...d, slides: d.slides.map((s) => (s.id === id ? fn(s) : s)) });
 }
 
+/* ------------------------- API key (web build) --------------------- */
+
+let keyWaiter: ((ok: boolean) => void) | null = null;
+
+/** Opens the key dialog; resolves once the user saved a key (true) or dismissed it (false). */
+export function openKeyDialog(): Promise<boolean> {
+  keyWaiter?.(false);
+  set({ keyDialog: true });
+  return new Promise((r) => (keyWaiter = r));
+}
+export function closeKeyDialog(ok: boolean) {
+  set({ keyDialog: false });
+  keyWaiter?.(ok);
+  keyWaiter = null;
+}
+const ensureKey = async () => !!getConfig() || openKeyDialog();
+
 export async function init() {
   onUsage((step, r) => {
     recordStat(step === 'slide_edit' ? 'slide' : step, r.cu);
@@ -130,7 +157,7 @@ function applyPayload(p: Record<string, unknown>) {
 export async function loadPaper(bytes: Uint8Array, fileName: string) {
   cancel.cancelled = true;
   paperSession++;
-  set({ screen: 'setup', fileName, digest: undefined, parseError: undefined, parsing: { page: 0, of: 0 }, cropping: null, deck: undefined });
+  set({ screen: 'setup', fileName, digest: undefined, parseError: undefined, outlineError: undefined, parsing: { page: 0, of: 0 }, cropping: null, deck: undefined });
   try {
     pdf?.destroy();
     pdf = await openPdf(bytes);
@@ -144,20 +171,56 @@ export async function loadPaper(bytes: Uint8Array, fileName: string) {
   }
 }
 
-export async function loadSample() {
+async function sampleBytes(): Promise<Uint8Array> {
   // Shipped as base64 text: application/pdf is not an allowed bundle content type.
   const res = await fetch(new URL('./sample-paper.txt', document.baseURI).href);
   const bin = atob((await res.text()).trim());
   const buf = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
-  await loadPaper(buf, 'LLaMA (arXiv 2302.13971, CC BY 4.0).pdf');
+  return buf;
+}
+const SAMPLE_NAME = 'LLaMA (arXiv 2302.13971, CC BY 4.0).pdf';
+
+export async function loadSample() {
+  await loadPaper(await sampleBytes(), SAMPLE_NAME);
+}
+
+/**
+ * Web build: open the ready-made deck without any model call. The bundled PDF is parsed too,
+ * so "view source", re-cropping and (with a key) regenerating a slide all work on it.
+ */
+export async function openExample(reset = false) {
+  if (state.openingExample) return;
+  cancel.cancelled = true;
+  const session = ++paperSession;
+  set({ openingExample: true });
+  try {
+    if (reset) await deleteDeckById(EXAMPLE_ID);
+    const [{ default: template }, bytes, saved] = await Promise.all([import('../example/llama-zh.json'), sampleBytes(), loadDeck(EXAMPLE_ID).catch(() => null)]);
+    const doc = await openPdf(bytes);
+    const parsed = await parsePdf(doc);
+    if (session !== paperSession) return void doc.destroy();
+    pdf?.destroy();
+    pdf = doc;
+    // Keep crops the user adjusted last time.
+    const digest = { ...parsed, figures: parsed.figures.map((f) => saved?.deck.figures.find((x) => x.id === f.id && x.image) ?? f) };
+    const deck: Deck = { ...(saved?.deck ?? structuredClone(template as unknown as Deck)), figures: digest.figures.map((f) => ({ ...f })) };
+    set({ deck, digest, fileName: SAMPLE_NAME, parseError: undefined, parsing: null, screen: 'editor', selected: deck.slides[0]?.id });
+    setWindowTitle(`PaperDeck · ${deck.meta.paperTitle.slice(0, 40)}`);
+    saveDigest(deck.id, digest).catch((e) => console.warn('digest not saved', e));
+    void cropAll(digest);
+  } catch (e) {
+    toast(`案例打开失败：${(e as Error).message}`, 'error');
+  } finally {
+    set({ openingExample: false });
+  }
 }
 
 let paperSession = 0;
 
 async function cropAll(digest: PaperDigest) {
   const session = paperSession;
-  const figs = digest.figures.filter((f) => f.bbox);
+  const figs = digest.figures.filter((f) => f.bbox && !f.image);
   set({ cropping: { done: 0, of: figs.length } });
   for (let i = 0; i < figs.length; i++) {
     if (session !== paperSession || !pdf) return;
@@ -205,9 +268,10 @@ export function updateSettings(p: Partial<Settings>) {
 export async function startOutline() {
   const digest = state.digest;
   if (!digest) return;
+  if (__WEB__ && !(await ensureKey())) return;
   cancel.cancelled = false;
   const deck = newDeck(digest, state.settings, state.fileName ?? 'paper.pdf');
-  set({ deck, screen: 'outline', outlineStreaming: true });
+  set({ deck, screen: 'outline', outlineStreaming: true, outlineError: undefined });
   saveDigest(deck.id, digest).catch((e) => console.warn('digest not saved', e));
   try {
     const { slides } = await generateOutline(deck, digest, (slides) => {
@@ -215,9 +279,10 @@ export async function startOutline() {
     });
     setDeck({ ...state.deck!, slides }, { outlineStreaming: false });
   } catch (e) {
+    const msg = describeError(e);
     set({ outlineStreaming: false });
-    toast(describeError(e), 'error', 8000);
-    if (!state.deck?.slides.length) set({ screen: 'setup' });
+    toast(msg, 'error', 8000);
+    if (!state.deck?.slides.length) set({ screen: 'setup', outlineError: msg });
   }
 }
 
@@ -278,6 +343,7 @@ async function digestFor(deck: Deck): Promise<PaperDigest | undefined> {
 
 /** Generate every slide that is not ready yet (also used to resume after closing the window). */
 export async function generateAll() {
+  if (__WEB__ && !(await ensureKey())) return;
   const d0 = state.deck;
   if (!d0) return;
   const digest = await digestFor(d0);
@@ -288,7 +354,7 @@ export async function generateAll() {
   set({ screen: 'editor', generating: true, selected: state.selected ?? d0.slides[0]?.id });
   for (const s of todo) patchSlide(s.id, (x) => ({ ...x, status: 'generating', error: undefined }));
   let failures = 0;
-  let quotaHit = false;
+  let quotaHit = '';
   const runOne = async (s: Slide) => {
     if (quotaHit) return;
     const deck = state.deck!;
@@ -301,7 +367,7 @@ export async function generateAll() {
     } catch (e) {
       failures++;
       const msg = describeError(e);
-      if (/额度不足/.test(msg)) quotaHit = true;
+      if (/额度不足|API Key/.test(msg)) quotaHit = msg;
       patchSlide(s.id, (x) => ({ ...x, status: 'error', error: msg }));
     }
   };
@@ -324,9 +390,10 @@ export async function generateAll() {
   // Slides skipped because of cancel/quota go back to the outline state.
   const d = state.deck!;
   setDeck({ ...d, slides: d.slides.map((s) => (s.status === 'generating' ? { ...s, status: 'outline' } : s)) }, { generating: false });
-  if (quotaHit) toast('额度不足，已暂停生成。已完成的页面都已保存，补充额度后点「继续生成」。', 'error', 10000);
+  if (quotaHit && __WEB__) toast(`${quotaHit} 已完成的页面都已保存，处理后点「继续生成」。`, 'error', 10000);
+  else if (quotaHit) toast('额度不足，已暂停生成。已完成的页面都已保存，补充额度后点「继续生成」。', 'error', 10000);
   else if (failures) toast(`${failures} 页生成失败，可以在该页点「重试」。`, 'error');
-  else if (!cancel.cancelled) toast(`全部页面已生成，本份共消耗 ${d.usage.totalCu.toFixed(2)} CU`, 'ok');
+  else if (!cancel.cancelled) toast('全部页面已生成' + (__WEB__ && !d.usage.totalCu ? '' : `，本份共消耗 ${costText(d.usage.totalCu, 2)}`), 'ok');
 }
 
 export function stopGeneration() {
@@ -336,6 +403,7 @@ export function stopGeneration() {
 export type SlideOp = 'retry' | 'rewrite' | 'shorten' | { layout: LayoutId };
 
 export async function slideOp(id: string, op: SlideOp) {
+  if (__WEB__ && !(await ensureKey())) return;
   const d = state.deck;
   if (!d) return;
   const digest = await digestFor(d);

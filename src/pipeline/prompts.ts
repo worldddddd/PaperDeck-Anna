@@ -62,6 +62,12 @@ function clip(s: string, n: number) {
 
 /* ------------------------------ outline ----------------------------- */
 
+/**
+ * The planner sees only the first ~220 characters of each section (that is what keeps this call
+ * cheap), so it must plan rather than report: asked for "evidence", it fills in numbers from
+ * memory, and the per-slide calls then copy them. Results are written by the per-slide calls,
+ * which get the full section and table text.
+ */
 export function outlinePrompt(d: PaperDigest, talk: TalkType, minutes: number, lang: Language, n: number): string {
   const totalSec = Math.round(minutes * 60 * 0.88);
   const secs = d.sections.map((s) => `[${s.id}] ${s.title} (p.${s.page}): ${clip(s.text, 220)}`).join('\n');
@@ -73,9 +79,12 @@ ${langLine(lang)}
 ${titleRule(lang)}
 
 Output NDJSON: exactly ${n} lines, one JSON object per line, nothing else:
-{"t":"slide title","l":"layout","p":["evidence or point the slide uses","…"],"s":["section id"],"f":"figure id or empty","sec":seconds}
+{"t":"slide title","l":"layout","p":["what this slide covers and where it is","…"],"s":["section id"],"f":"figure id or empty","sec":seconds}
 Layouts: ${dividers}bullets, figure (one figure/table image + ≤2 takeaways), figure_bullets (image left, bullets right), two_column (a real comparison, e.g. prior work vs. this paper), table (re-typeset the key rows of a results table; f = that table id), metrics (2–4 headline numbers), pipeline (method steps), quote (one key definition or claim).
-Rules: one claim per slide; every slide cites 1–2 section ids from the list; back claims with the paper’s figures/tables (each id at most once) — prefer figure/table/metrics for results and figure/pipeline for the method; bullets-only slides at most ${Math.max(1, Math.round(n / 4))}; p has 2–3 short notes naming the evidence (numbers, figure, condition); seconds add up to about ${totalSec}.
+Rules: one claim per slide; every slide cites 1–2 section ids from the list; back claims with the paper’s figures/tables (each id at most once) — prefer figure/table/metrics for results and figure/pipeline for the method; bullets-only slides at most ${Math.max(1, Math.round(n / 4))}; p has 2–3 short phrases naming what to cover and where to find it${dividers ? ' ([] for section dividers)' : ''}; seconds add up to about ${totalSec}.
+You see only the opening of each section plus the captions; whoever writes a slide gets the full text and tables. So plan, do not report:
+- No number, ranking, comparison outcome or mechanism in t or p unless it is stated below. Never fill one in from memory, even if you know this paper.
+- If the result is not visible below, p names what to look up, ${lang === 'zh' ? 'e.g. "所提方法与最强基线的差距（tab2）", not "所提方法准确率达 X%，超过基线"' : 'e.g. "gap to the strongest baseline (tab2)", not "the method reaches X%, beating the baseline"'}; and t claims only what the abstract, section openings or captions support.
 
 PAPER: ${d.title}
 ABSTRACT: ${clip(d.abstract, 1400)}
@@ -146,6 +155,7 @@ title: keep the planned title unless it is not supported by the text. ${titleRul
 content rules: ${spec.split(' — ')[1] ?? ''}
 notes: what the speaker says on this slide, natural spoken style, about ${notesBudget(lang, slide.seconds)}, same language as the slide; ${fig ? 'tell the audience where to look in the figure/table; ' : ''}add what the slide does not say rather than reading it out. ${deck.meta.talkType === 'own_work' ? 'The speaker is an author ("we").' : 'The speaker presents someone else’s paper: say "the authors" (作者), not "we".'} Never overstate: every comparison or "best/outperforms" claim must hold for the exact numbers in the text.
 sources: 1–2 items; q = an exact phrase of ≤ 15 words copied verbatim from the source text that supports the slide.
+Before you answer, check the title, every bullet, the caption and the notes against the source text and the numbers on this slide. The planned title and points were written without seeing the results: where they contradict the source, rewrite them. A claim such as "outperforms larger models" must hold for every row shown, or name the exception.
 
 SOURCE TEXT:
 ${text}`;

@@ -14,7 +14,7 @@ import {
   type Slide,
   type TalkType,
 } from '../schema/deck';
-import { NdjsonReader, parseJsonLoose } from './json';
+import { NdjsonReader, parseJsonLoose, looseObjects } from './json';
 import {
   bodySlideCount,
   layoutSpecFor,
@@ -143,7 +143,10 @@ interface OutlineLine {
   sec?: number;
 }
 
-function toOutlineSlide(o: OutlineLine, deck: Deck, digest: PaperDigest, usedFigs: Set<string>): Slide | null {
+function toOutlineSlide(line: OutlineLine, deck: Deck, digest: PaperDigest, usedFigs: Set<string>): Slide | null {
+  // Models sometimes spell the short field names out.
+  const l = line as OutlineLine & { title?: string; layout?: string; points?: string[]; sections?: string[]; figure?: string; seconds?: number };
+  const o: OutlineLine = { t: l.t ?? l.title, l: l.l ?? l.layout, p: l.p ?? l.points, s: l.s ?? l.sections, f: l.f ?? l.figure, sec: l.sec ?? l.seconds };
   const title = String(o.t ?? '').trim();
   if (!title) return null;
   let layout = (BODY_LAYOUTS as string[]).includes(String(o.l)) ? (o.l as LayoutId) : 'bullets';
@@ -201,7 +204,19 @@ export async function generateOutline(
     const s = toOutlineSlide(o, deck, digest, usedFigs);
     if (s) body.push(s);
   }
-  if (!body.length) throw new Error('大纲生成失败：模型没有返回可用的页面，请重试。');
+  // Not NDJSON (a single line can also hold a whole array): read the answer again as a whole.
+  const all = looseObjects<OutlineLine>(result.text);
+  if (all.length > body.length) {
+    usedFigs.clear();
+    const again = all.map((o) => toOutlineSlide(o, deck, digest, usedFigs)).filter((s) => !!s);
+    if (again.length > body.length) body.splice(0, body.length, ...again);
+  }
+  if (!body.length) {
+    const said = result.text.trim();
+    if (result.stopReason === 'maxTokens') throw new Error('大纲生成失败：模型还没写出大纲就用完了输出额度，多半是思考太长。请换一个不思考或思考较少的模型。');
+    if (!said) throw new Error('大纲生成失败：模型返回了空内容。请重试，或换一个模型。');
+    throw new Error(`大纲生成失败：模型没有按要求的格式回答。请重试，或换一个模型。它的回答开头是：${said.slice(0, 80)}`);
+  }
   normalizeTiming(body, deck.meta.minutes * 60 - head.seconds - tail[0].seconds);
   emit();
   return { slides: [head, ...body, ...tail], result };

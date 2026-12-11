@@ -7,7 +7,7 @@
 | 平台 | [Anna staging](https://staging.anna.partners) |
 | App name / slug | **PaperDeck** / **`paperdeck`**（app_id 345） |
 | 一份 8 分钟 / 9 页 deck 的实际花费 | ≈ 5.5 CU（8 次 LLM 调用，约 20 秒） |
-| 开发 + 真实测试总花费 | ≈ 34.8 CU，其中 24.5 CU 用于三种模型组合的对比实验（见 [额度账本](docs/credit-ledger.md)） |
+| 开发 + 真实测试总花费 | ≈ 205.8 CU，其中 24.5 CU 用于三种模型组合的对比实验（见 [额度账本](docs/credit-ledger.md)） |
 
 ## 1. 架构
 
@@ -33,6 +33,24 @@ PDF ──pdf.js(浏览器)──▶ PaperDigest ──LLM 流水线──▶ De
 | `storage.*` | deck / 论文文本 / 截图 / 额度统计（单值上限 256 KiB，截图按需降为 JPEG） |
 | `files.upload_init → PUT → upload_finalize → files.download` | 导出 .pptx / .docx 到浏览器下载目录（失败时回退到 `upload.inline` 链接，再回退到本地下载） |
 | `system_prompt_addendum` + `open_app_view` | 聊天里 #PaperDeck 打开窗口并预填参数 |
+
+### 两个构建目标
+
+同一套源码，用编译期常量 `__WEB__` 区分；Anna 包里不含 web 专属代码，反之亦然。
+
+| | Anna 版 | Web 版 |
+|---|---|---|
+| 构建 | `npm run build` → `bundle/` | `npm run build:web` → `dist-web/` |
+| 模型 | Anna `llm.*` | OpenRouter 或用户自填的 OpenAI 兼容 API，用户自带 Key（[src/host/openrouter.ts](src/host/openrouter.ts)） |
+| 存储 | Anna `storage.*` | 浏览器 IndexedDB（[src/host/idb.ts](src/host/idb.ts)） |
+| 费用单位 | CU | 美元（OpenRouter 返回的实际值） |
+| 案例 | 无 | [src/example/llama-zh.json](src/example/llama-zh.json)，打开时现场解析示例 PDF 并截图 |
+
+- **Key**：默认存 sessionStorage，勾选“记住”才进 localStorage（[src/host/key.ts](src/host/key.ts)）。因为允许自填 API 地址，页面 CSP 不限制连接目标，靠 `script-src 'self'` 防止外来脚本读取 Key。
+- **大纲 / 正文的 API**：设置里可选“用同一个”或“分开填”，每份包含地址、Key 和模型。地址留空为 OpenRouter，保存时核对模型 ID；填了其他地址则发一次极小的请求来验证（要求平台允许浏览器跨域调用），且换地址时不会沿用旧 Key。OpenRouter 上强制思考的模型（如 Gemini 3.8 Flash）自动设为低强度并多留输出额度。
+- **模型**：没有默认模型，由用户填写，或点“获取模型列表”（请求 `地址/models`）挑选。模型不可用时直接报错，不会换成别的。
+- **案例来源**：2026-12-11 用 Anna 真实生成（15 分钟 / 15 页，8.92 CU），再逐页对照论文改正不准确的表述。要换新案例：跑 `tests/e2e/real.mjs`，校订后把 `id` 设为 `example-llama`、清空 `figures` 和 `usage`。`fixtures/` 里是回归测试用的原始输出，不要改。
+- **部署**：`.github/workflows/pages.yml`，推到 `main` 后发布到 GitHub Pages（需先在仓库 Settings → Pages 选 GitHub Actions）。
 
 ## 2. AI 流水线与省额度
 
@@ -68,6 +86,9 @@ npm install
 npm run dev          # http://localhost:5173，自动使用 mock 宿主（0 CU）
 npm test             # vitest：解析器、JSON 修复、数字/引文核对、版式溢出、主题、字体、pptx 结构、无备注导出、演讲稿 docx
 npm run build        # 类型检查 + 打包到 bundle/ + bundle 合规检查
+npm run dev:web      # web 版开发服务器
+npm run build:web    # web 版打包到 dist-web/
+node tests/e2e/web.mjs   # web 版全流程测试（假的 OpenRouter 响应，不花钱）
 npm run validate     # anna-app validate --strict
 
 # 在 Anna 本地 harness 里用真实 LLM 跑（会扣额度）

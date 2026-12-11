@@ -60,8 +60,8 @@ export async function cropFigure(doc: PDFDocumentProxy, fig: Figure, bbox = fig.
   return { image: encodeForStorage(c), width: c.width, height: c.height, bbox };
 }
 
-/** Anna app storage caps one value at 256 KiB of JSON; figures are stored one per key. */
-export const MAX_IMAGE_CHARS = 240_000;
+/** Anna app storage caps one value at 256 KiB of JSON; figures are stored one per key. The web build has no such cap. */
+export const MAX_IMAGE_CHARS = __WEB__ ? 1_500_000 : 240_000;
 
 /** PNG when it fits (sharp line art), otherwise JPEG, shrinking until it fits the storage cap. */
 export function encodeForStorage(src: HTMLCanvasElement): string {

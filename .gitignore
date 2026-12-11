@@ -1,5 +1,6 @@
 node_modules/
 bundle/
+dist-web/
 .env
 *.local
 .anna-app/

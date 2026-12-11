@@ -25,15 +25,15 @@
 
 解析、编辑和导出功能相同。Web 版没有后端，还内置了一份做好的案例，**不填 API 也能查看、修改和导出**。
 
-**在线使用：<https://worldddddd.github.io/PaperDeck-Anna/>**
+**在线使用：<https://worldddddd.github.io/PaperDeck/>**
 
 ### 在本地运行 Web 版
 
 需要 Node.js 22：
 
 ```bash
-git clone https://github.com/worldddddd/PaperDeck-Anna.git
-cd PaperDeck-Anna
+git clone https://github.com/worldddddd/PaperDeck.git
+cd PaperDeck
 npm ci
 npm run dev:web
 ```

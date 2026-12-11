@@ -11,7 +11,7 @@ rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
 
 // Served under a sub-path, like GitHub Pages.
-const BASE = '/PaperDeck-Anna/';
+const BASE = '/PaperDeck/';
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.txt': 'text/plain' };
 const server = createServer((q, r) => {
   const p = new URL(q.url, 'http://x').pathname;
